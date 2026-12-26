@@ -24,7 +24,7 @@ const INITIAL_HUD: HudState = {
   score: 0,
   koCount: 0,
   enemiesActive: 8,
-  npcCount: 14,
+  npcCount: 22,
   carCount: 10,
   muted: false,
   audioUnlocked: false,
