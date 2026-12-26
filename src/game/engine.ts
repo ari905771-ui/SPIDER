@@ -8,13 +8,15 @@ import { CityPopulation } from './entities';
 import { VfxSystem } from './vfx';
 import { GameAudio, type AudioMode } from './audio';
 import { WEATHER_ORDER, WEATHER_PRESETS, WeatherSystem } from './weather';
+import { buildBlenderSetupScript, buildHeroAnimationClips, triggerTextDownload } from './blenderExport';
 import {
   applyJointStateToRig,
-  blendJointState,
   createJointState,
+  createZeroJointState,
   POSE_CYCLE_ORDER,
   POSE_LABELS,
   POSE_PRESETS,
+  springJointState,
   type JointPose,
 } from './poses';
 import type { AABBCollider, EntityInfo, ExportTarget, FloatingDamage, HeroSuitId, HudState, PosePresetId, ThreatMarker, WeatherMode } from './types';
@@ -185,6 +187,7 @@ export class SpiderAloneEngine {
   private wallNormal = new THREE.Vector3();
   private animTime = 0;
   private currentPose: JointPose = createJointState();
+  private poseVel: JointPose = createZeroJointState();
   private targetPose: JointPose = createJointState();
   private poseOverride: PosePresetId = 'auto';
   private activePoseKey = 'idle';
@@ -724,7 +727,16 @@ export class SpiderAloneEngine {
     this.emitHud(true);
   }
 
-  // Export clean glTF 2.0 binary (.glb) directly usable in Blender 3.x/4.x & Godot 4!
+  // Export modular glTF 2.0 binary (.glb) packs directly usable & mixable in Blender 3.6 / 4.x & Godot 4!
+  public exportBlenderScript(): string {
+    this.audio.unlock();
+    this.audio.playUiClick();
+    const filename = 'spider_alone_blender_setup.py';
+    const script = buildBlenderSetupScript(this.weather.getMode(), this.hero.getSuit());
+    triggerTextDownload(script, filename, 'text/x-python');
+    return filename;
+  }
+
   public async exportGlb(target: ExportTarget): Promise<string> {
     this.audio.unlock();
     this.audio.playUiClick();
@@ -732,16 +744,28 @@ export class SpiderAloneEngine {
     const exporter = new GLTFExporter();
     let source: THREE.Object3D;
     let filename = 'spider_alone_hero.glb';
+    let animations: THREE.AnimationClip[] = [];
 
     // Temporarily reset hero pose to clean upright origin for hero export
     const savedPos = this.hero.root.position.clone();
     const savedRot = this.hero.root.rotation.clone();
     const savedVis = this.hero.root.visible;
 
+    const buildFilteredGroup = (kind: 'npc' | 'enemy' | 'car', name: string): THREE.Group => {
+      const grp = new THREE.Group();
+      grp.name = name;
+      for (const e of this.population.entities) {
+        if (e.kind !== kind) continue;
+        const clone = e.group.clone(true);
+        clone.visible = true;
+        grp.add(clone);
+      }
+      return grp;
+    };
+
     if (target === 'hero') {
       this.hero.root.position.set(0, 0, 0);
       this.hero.root.rotation.set(0, 0, 0);
-      // If user selected a specific pose preset, export the hero in that exact pose for Blender!
       if (this.poseOverride === 'auto') {
         applyJointStateToRig(this.hero, POSE_PRESETS.idle, 0, 0, 0);
       } else {
@@ -749,13 +773,45 @@ export class SpiderAloneEngine {
       }
       this.hero.root.visible = true;
       source = this.hero.root;
+      animations = buildHeroAnimationClips();
       const suit = this.hero.getSuit();
       filename = this.poseOverride === 'auto'
-        ? `spider_alone_${suit}.glb`
-        : `spider_alone_${suit}_${this.poseOverride}.glb`;
+        ? `spider_alone_${suit}_rig_actions.glb`
+        : `spider_alone_${suit}_${this.poseOverride}_actions.glb`;
     } else if (target === 'city') {
       source = this.city.group;
       filename = 'spider_alone_city.glb';
+    } else if (target === 'npcs') {
+      source = buildFilteredGroup('npc', 'SpiderAlone_NPCs');
+      filename = 'spider_alone_npcs.glb';
+    } else if (target === 'enemies') {
+      source = buildFilteredGroup('enemy', 'SpiderAlone_Enemies');
+      filename = 'spider_alone_enemies.glb';
+    } else if (target === 'cars') {
+      source = buildFilteredGroup('car', 'SpiderAlone_Cars');
+      filename = 'spider_alone_cars.glb';
+    } else if (target === 'webs') {
+      const webRig = new THREE.Group();
+      webRig.name = 'SpiderAlone_Webs';
+      const sampleStrand = new THREE.Mesh(this.webGeo.clone(), this.webMat.clone());
+      sampleStrand.name = 'Web_Strand_Left';
+      sampleStrand.position.set(-6, 12, -10);
+      sampleStrand.scale.set(1.2, 24, 1.2);
+      sampleStrand.rotation.z = -0.35;
+      const sampleRight = new THREE.Mesh(this.webGeo.clone(), this.webMat.clone());
+      sampleRight.name = 'Web_Strand_Right';
+      sampleRight.position.set(6, 12, -10);
+      sampleRight.scale.set(1.2, 24, 1.2);
+      sampleRight.rotation.z = 0.35;
+      const dotL = new THREE.Mesh(this.anchorDotGeo.clone(), this.anchorDotMat.clone());
+      dotL.name = 'Web_Anchor_Left';
+      dotL.position.set(-10, 23, -10);
+      const dotR = new THREE.Mesh(this.anchorDotGeo.clone(), this.anchorDotMat.clone());
+      dotR.name = 'Web_Anchor_Right';
+      dotR.position.set(10, 23, -10);
+      webRig.add(sampleStrand, sampleRight, dotL, dotR);
+      source = webRig;
+      filename = 'spider_alone_webs.glb';
     } else {
       const bundle = new THREE.Group();
       bundle.name = 'SpiderAlone_FullScene';
@@ -763,6 +819,7 @@ export class SpiderAloneEngine {
       bundle.add(this.city.group.clone(true));
       bundle.add(this.hero.root.clone(true));
       bundle.add(this.population.group.clone(true));
+      animations = buildHeroAnimationClips();
       source = bundle;
       filename = 'spider_alone_full_scene.glb';
     }
@@ -807,7 +864,7 @@ export class SpiderAloneEngine {
           this.hero.root.visible = savedVis;
           reject(err);
         },
-        { binary: true, trs: true, onlyVisible: false }
+        { binary: true, trs: true, onlyVisible: false, animations }
       );
     });
   }
@@ -1529,15 +1586,14 @@ export class SpiderAloneEngine {
   private updateHeroAnimation(delta: number, moveInputLen: number): void {
     this.animTime += delta;
     const hSpeed = Math.hypot(this.heroVel.x, this.heroVel.z);
-    const blendAlpha = 1 - Math.exp(-12.5 * delta);
 
     // Compute smooth lateral turning bank so swinging/running never feels stiff
     let yawDelta = this.heroYaw - this.prevHeroYaw;
     if (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
     if (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
     this.prevHeroYaw = this.heroYaw;
-    const targetBank = THREE.MathUtils.clamp((yawDelta / Math.max(0.008, delta)) * 0.08, -0.38, 0.38);
-    this.yawBankSmooth = THREE.MathUtils.lerp(this.yawBankSmooth, targetBank, 1 - Math.exp(-9 * delta));
+    const targetBank = THREE.MathUtils.clamp((yawDelta / Math.max(0.008, delta)) * 0.11, -0.46, 0.46);
+    this.yawBankSmooth = THREE.MathUtils.lerp(this.yawBankSmooth, targetBank, 1 - Math.exp(-8.5 * delta));
 
     // Gentle procedural wind/breathing micro-motion layered onto EVERY pose ("biar gak kaku")
     const sway = Math.sin(this.animTime * 3.1) * 0.04;
@@ -1570,46 +1626,46 @@ export class SpiderAloneEngine {
 
       Object.assign(tPose, POSE_PRESETS.idle);
       if (this.comboStep === 0) {
-        // Right jab with bent left guard elbow
+        // Right jab with bent left guard elbow (TRUE Rx signs: +arm=fwd, +elbow=bend fwd, -knee=bend back)
         tPose.hipsYaw = -strike * 0.32;
         tPose.spineYaw = -strike * 0.38;
-        tPose.spinePitch = strike * 0.2;
-        tPose.armRPitch = -strike * 1.95;
-        tPose.elbowRPitch = -0.12 - (1 - strike) * 1.1;
-        tPose.armLPitch = -0.75;
-        tPose.elbowLPitch = -1.35;
-        tPose.legLPitch = -0.35;
-        tPose.kneeLPitch = 0.48;
-        tPose.legRPitch = 0.32;
-        tPose.kneeRPitch = 0.28;
+        tPose.spinePitch = -strike * 0.2;
+        tPose.armRPitch = strike * 1.92;
+        tPose.elbowRPitch = 0.14 + (1 - strike) * 1.05;
+        tPose.armLPitch = 0.78;
+        tPose.elbowLPitch = 1.32;
+        tPose.legLPitch = 0.36;
+        tPose.kneeLPitch = -0.45;
+        tPose.legRPitch = -0.32;
+        tPose.kneeRPitch = -0.26;
         this.activePoseKey = 'combat_jab';
       } else if (this.comboStep === 1) {
         // Left cross hook with hips & spine twist
         tPose.hipsYaw = strike * 0.38;
         tPose.spineYaw = strike * 0.46;
-        tPose.spinePitch = strike * 0.24;
-        tPose.armLPitch = -strike * 2.05;
-        tPose.elbowLPitch = -0.18 - (1 - strike) * 1.15;
-        tPose.armRPitch = -0.82;
-        tPose.elbowRPitch = -1.38;
-        tPose.legLPitch = 0.28;
-        tPose.kneeLPitch = 0.35;
-        tPose.legRPitch = -0.38;
-        tPose.kneeRPitch = 0.52;
+        tPose.spinePitch = -strike * 0.24;
+        tPose.armLPitch = strike * 2.02;
+        tPose.elbowLPitch = 0.18 + (1 - strike) * 1.1;
+        tPose.armRPitch = 0.84;
+        tPose.elbowRPitch = 1.35;
+        tPose.legLPitch = -0.28;
+        tPose.kneeLPitch = -0.32;
+        tPose.legRPitch = 0.38;
+        tPose.kneeRPitch = -0.48;
         this.activePoseKey = 'combat_cross';
       } else {
         // Spinning roundhouse kick!
         extraSpinYaw = t * Math.PI * 2;
-        tPose.hipsPitch = -strike * 0.22;
-        tPose.spinePitch = -strike * 0.14;
-        tPose.legRPitch = -strike * 1.85;
-        tPose.kneeRPitch = 0.18;
-        tPose.legLPitch = 0.28;
-        tPose.kneeLPitch = 0.45;
-        tPose.armLPitch = -0.85;
-        tPose.elbowLPitch = -1.1;
-        tPose.armRPitch = 0.55;
-        tPose.elbowRPitch = -0.9;
+        tPose.hipsPitch = strike * 0.2;
+        tPose.spinePitch = strike * 0.12;
+        tPose.legRPitch = strike * 1.82;
+        tPose.kneeRPitch = -0.18;
+        tPose.legLPitch = -0.28;
+        tPose.kneeLPitch = -0.42;
+        tPose.armLPitch = 0.82;
+        tPose.elbowLPitch = 1.08;
+        tPose.armRPitch = -0.52;
+        tPose.elbowRPitch = 0.88;
         this.activePoseKey = 'combat_kick';
       }
 
@@ -1621,40 +1677,40 @@ export class SpiderAloneEngine {
       Object.assign(tPose, POSE_PRESETS[this.poseOverride] ?? POSE_PRESETS.swing_crouch);
       this.activePoseKey = this.poseOverride;
       tPose.hipsY += Math.sin(this.animTime * 2.8) * 0.04;
-      tPose.spinePitch += sway * 0.65;
+      tPose.spinePitch -= sway * 0.65;
       tPose.armLRoll -= Math.abs(sway) * 0.5;
       tPose.kneeLPitch += airFlutter * 0.8;
       tPose.kneeRPitch -= airFlutter * 0.8;
       tPose.hipsRoll += this.yawBankSmooth * 0.85;
       if (this.poseOverride === 'air_flip') {
-        extraFlipPitch = ((this.animTime * 5.2) % (Math.PI * 2));
+        extraFlipPitch = -((this.animTime * 5.2) % (Math.PI * 2));
       } else if (this.poseOverride === 'wall_run') {
         const crawl = this.animTime * 11.5;
-        tPose.armLPitch = -2.1 - Math.sin(crawl) * 0.58;
-        tPose.armRPitch = -2.1 + Math.sin(crawl) * 0.58;
-        tPose.legLPitch = -0.95 + Math.sin(crawl) * 0.52;
-        tPose.legRPitch = -0.95 - Math.sin(crawl) * 0.52;
-        tPose.kneeLPitch = 1.25 - Math.sin(crawl) * 0.35;
-        tPose.kneeRPitch = 1.25 + Math.sin(crawl) * 0.35;
+        tPose.armLPitch = 2.08 + Math.sin(crawl) * 0.58;
+        tPose.armRPitch = 2.08 - Math.sin(crawl) * 0.58;
+        tPose.legLPitch = 0.92 - Math.sin(crawl) * 0.52;
+        tPose.legRPitch = 0.92 + Math.sin(crawl) * 0.52;
+        tPose.kneeLPitch = -1.22 + Math.sin(crawl) * 0.35;
+        tPose.kneeRPitch = -1.22 - Math.sin(crawl) * 0.35;
       }
     } else if (this.wallClimbing) {
       // 3. Auto Mix: Skyscraper Wall-Run / Crawl
       const crawl = this.animTime * 13.0;
       Object.assign(tPose, POSE_PRESETS.wall_run);
-      tPose.armRPitch = -2.15 + Math.sin(crawl) * 0.62;
-      tPose.armLPitch = -2.15 - Math.sin(crawl) * 0.62;
-      tPose.elbowRPitch = -0.55 - Math.cos(crawl) * 0.45;
-      tPose.elbowLPitch = -0.55 + Math.cos(crawl) * 0.45;
-      tPose.legRPitch = -0.9 - Math.sin(crawl) * 0.52;
-      tPose.legLPitch = -0.9 + Math.sin(crawl) * 0.52;
-      tPose.kneeRPitch = 1.15 - Math.sin(crawl) * 0.35;
-      tPose.kneeLPitch = 1.15 + Math.sin(crawl) * 0.35;
+      tPose.armRPitch = 2.12 - Math.sin(crawl) * 0.62;
+      tPose.armLPitch = 2.12 + Math.sin(crawl) * 0.62;
+      tPose.elbowRPitch = 0.55 + Math.cos(crawl) * 0.42;
+      tPose.elbowLPitch = 0.55 - Math.cos(crawl) * 0.42;
+      tPose.legRPitch = 0.88 + Math.sin(crawl) * 0.52;
+      tPose.legLPitch = 0.88 - Math.sin(crawl) * 0.52;
+      tPose.kneeRPitch = -1.15 + Math.sin(crawl) * 0.35;
+      tPose.kneeLPitch = -1.15 - Math.sin(crawl) * 0.35;
       this.activePoseKey = 'wall_run';
     } else if (this.flipTimer > 0) {
       // 4. Auto Mix: Mid-air somersault front-flip!
       const spinProgress = 1 - this.flipTimer / 0.62;
       Object.assign(tPose, POSE_PRESETS.air_flip);
-      extraFlipPitch = spinProgress * Math.PI * 2;
+      extraFlipPitch = -spinProgress * Math.PI * 2;
       this.activePoseKey = 'air_flip';
     } else if (this.isSwinging) {
       // 5. Auto Mix: Seamless multi-pose web-swinging phase blend!
@@ -1666,8 +1722,8 @@ export class SpiderAloneEngine {
         this.activePoseKey = 'swing_dive';
       } else if (this.heroVel.y < 0.8 && this.swingVariant === 2) {
         Object.assign(tPose, POSE_PRESETS.air_star);
-        tPose.armRPitch = -2.55;
-        tPose.elbowRPitch = -0.18;
+        tPose.armRPitch = 2.55;
+        tPose.elbowRPitch = 0.18;
         this.activePoseKey = 'swing_side';
       } else {
         Object.assign(tPose, POSE_PRESETS.swing_crouch);
@@ -1709,34 +1765,41 @@ export class SpiderAloneEngine {
       tPose.kneeLPitch += airFlutter;
       tPose.kneeRPitch -= airFlutter * 0.9;
     } else if (moveInputLen > 0.05 || hSpeed > 0.55) {
-      // 7. Auto Mix: Fluid Run / Sprint stride with bent elbows & knees!
-      const sprintMul = this.sprintActive ? 1.45 : 1.0;
-      const stride = this.animTime * (11.5 * sprintMul);
-      const amp = Math.min(1, hSpeed / WALK_SPEED) * (this.sprintActive ? 1.05 : 0.84);
+      // 7. Auto Mix: Anatomically TRUE forward Run / Sprint stride!
+      // - Negative hipsPitch/spinePitch leans torso FORWARD (-Z)
+      // - Positive headPitch looks UP to keep eyes forward on the street
+      // - Positive legPitch/armPitch swings limb FORWARD (-Z)
+      // - Negative kneePitch bends knee BACKWARD (+Z), tightest on recovery swing (cos > 0)
+      // - Positive elbowPitch bends elbow FORWARD (-Z), pumping tighter on forward arm swing
+      const sprintMul = this.sprintActive ? 1.4 : 1.0;
+      const stride = this.animTime * (11.2 * sprintMul);
+      const amp = Math.min(1, hSpeed / WALK_SPEED) * (this.sprintActive ? 1.02 : 0.82);
       const s = Math.sin(stride);
       const c = Math.cos(stride);
 
-      tPose.hipsY = Math.abs(s) * (this.sprintActive ? 0.09 : 0.055);
-      tPose.hipsPitch = this.sprintActive ? 0.24 : 0.1;
-      tPose.hipsRoll = this.yawBankSmooth * 0.55 + c * 0.04;
-      tPose.hipsYaw = s * 0.08;
-      tPose.spinePitch = this.sprintActive ? 0.18 : 0.08;
-      tPose.spineYaw = -s * 0.14;
-      tPose.headPitch = this.sprintActive ? -0.26 : -0.12;
-      tPose.headYaw = s * 0.08;
+      tPose.hipsY = Math.abs(s) * (this.sprintActive ? 0.08 : 0.05) - 0.035;
+      tPose.hipsPitch = this.sprintActive ? -0.26 : -0.12;
+      tPose.hipsRoll = this.yawBankSmooth * 0.55 + c * 0.035;
+      tPose.hipsYaw = -s * 0.1;
+      tPose.spinePitch = this.sprintActive ? -0.16 : -0.07;
+      tPose.spineYaw = s * 0.15;
+      tPose.headPitch = this.sprintActive ? 0.34 : 0.16;
+      tPose.headYaw = -s * 0.08;
 
       tPose.legLPitch = s * amp;
-      tPose.kneeLPitch = Math.max(0.08, -c * amp * 1.1 + 0.32);
+      tPose.kneeLPitch = -Math.max(0.14, 0.22 + (c * 0.5 + 0.5) * 1.18 * amp);
+      tPose.ankleLPitch = -c * 0.36 * amp;
       tPose.legLRoll = -0.05;
       tPose.legRPitch = -s * amp;
-      tPose.kneeRPitch = Math.max(0.08, c * amp * 1.1 + 0.32);
+      tPose.kneeRPitch = -Math.max(0.14, 0.22 + (-c * 0.5 + 0.5) * 1.18 * amp);
+      tPose.ankleRPitch = c * 0.36 * amp;
       tPose.legRRoll = 0.05;
 
-      tPose.armLPitch = -s * amp * 0.92;
-      tPose.elbowLPitch = -0.65 - Math.max(0, s) * 0.65;
+      tPose.armLPitch = -s * amp * 0.88;
+      tPose.elbowLPitch = 0.72 + Math.max(0, -s) * 0.72 * amp;
       tPose.armLRoll = -0.16;
-      tPose.armRPitch = s * amp * 0.92;
-      tPose.elbowRPitch = -0.65 - Math.max(0, -s) * 0.65;
+      tPose.armRPitch = s * amp * 0.88;
+      tPose.elbowRPitch = 0.72 + Math.max(0, s) * 0.72 * amp;
       tPose.armRRoll = 0.16;
 
       this.activePoseKey = this.sprintActive ? 'sprint' : 'run';
@@ -1751,16 +1814,38 @@ export class SpiderAloneEngine {
       Object.assign(tPose, POSE_PRESETS.idle);
       const breathe = Math.sin(this.animTime * 2.2);
       tPose.hipsY = breathe * 0.018;
-      tPose.spinePitch = 0.04 + breathe * 0.025;
+      tPose.spinePitch = -0.04 - breathe * 0.025;
       tPose.armLRoll = -0.14 - breathe * 0.025;
       tPose.armRRoll = 0.14 + breathe * 0.025;
       tPose.headYaw = Math.sin(this.animTime * 0.7) * 0.14;
       this.activePoseKey = 'idle';
     }
 
-    // Smoothly blend EVERY joint channel with exponential damping
-    blendJointState(this.currentPose, tPose, blendAlpha);
+    // 2nd-order Spring-Damper physics mixer: smooth organic whip, weight & follow-through!
+    const stiffness = this.isPunching ? 260 : this.isSwinging ? 120 : 145;
+    const damping = this.isPunching ? 22 : this.isSwinging ? 15.5 : 18.0;
+    springJointState(this.currentPose, this.poseVel, tPose, delta, stiffness, damping);
     applyJointStateToRig(this.hero, this.currentPose, extraFlipPitch, extraSpinYaw, this.landSquash);
+
+    // Real-time 3D Web-Arm Aiming IK: active web-holding shoulder ALWAYS aims dead-on at swingAnchor!
+    // Eliminates the web line ever passing through or behind the hero's head!
+    if (this.isSwinging) {
+      this.hero.spine.updateMatrixWorld(true);
+      const activeShoulder = this.swingSide === -1 ? this.hero.leftArmPivot : this.hero.rightArmPivot;
+      const activeElbow = this.swingSide === -1 ? this.hero.leftElbowPivot : this.hero.rightElbowPivot;
+      activeShoulder.getWorldPosition(_handPos);
+      _vecC.subVectors(this.swingAnchor, _handPos);
+      if (_vecC.lengthSq() > 0.04) {
+        _vecC.normalize();
+        this.hero.spine.getWorldQuaternion(_quat).invert();
+        _vecC.applyQuaternion(_quat).normalize();
+        const aimRoll = Math.asin(THREE.MathUtils.clamp(_vecC.x, -0.98, 0.98));
+        const aimPitch = Math.atan2(-_vecC.z, -_vecC.y);
+        activeShoulder.rotation.order = 'XYZ';
+        activeShoulder.rotation.set(aimPitch, 0, aimRoll);
+        activeElbow.rotation.set(0.12, 0, 0);
+      }
+    }
   }
 
   private emitHud(force = false): void {

@@ -66,87 +66,110 @@ function buildHumanoidMesh(
   skinHex: number,
   isEnemy: boolean,
   trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
-  trackMat: <T extends THREE.Material>(m: T) => T,
-  hairHex = 0x241d1a
+  trackMat: <T extends THREE.Material>(m: T) => T
 ) {
   const group = new THREE.Group();
 
-  const shirtMat = trackMat(new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.72, metalness: isEnemy ? 0.25 : 0.05 }));
-  const pantsMat = trackMat(new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.85, metalness: 0.05 }));
-  const skinMat = trackMat(new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.72, metalness: 0.01 }));
+  const shirtMat = trackMat(new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.68, metalness: isEnemy ? 0.22 : 0.04 }));
+  const pantsMat = trackMat(new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.78, metalness: 0.05 }));
+  const skinMat = trackMat(new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.6, metalness: 0.02 }));
+  const shoeMat = trackMat(new THREE.MeshStandardMaterial({ color: isEnemy ? 0x12151d : 0x222833, roughness: 0.72 }));
 
-  const torso = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.205, 0.18, 5, 12)), shirtMat);
-  torso.scale.z = 0.68;
-  torso.position.y = 1.18;
+  // Smooth rounded athletic pelvis & torso (ZERO boxy cubes!)
+  const pelvis = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.19, 12, 10)), pantsMat);
+  pelvis.scale.set(1.06, 0.72, 0.76);
+  pelvis.position.y = 0.88;
+  pelvis.castShadow = true;
+  group.add(pelvis);
+
+  const torso = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.2, 0.34, 8, 12)), shirtMat);
+  torso.scale.set(1.08, 1.0, 0.72);
+  torso.position.y = 1.2;
   torso.castShadow = true;
   group.add(torso);
 
-  const neck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 12)), skinMat);
-  neck.position.y = 1.49;
-  neck.castShadow = true;
+  const neck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.068, 0.082, 0.14, 10)), skinMat);
+  neck.position.y = 1.5;
   group.add(neck);
 
-  const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.16, 20, 16)), skinMat);
-  head.scale.set(0.94, 1.08, 0.9);
+  const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.155, 16, 12)), skinMat);
+  head.scale.set(0.94, 1.08, 0.98);
   head.position.y = 1.66;
   head.castShadow = true;
   group.add(head);
 
-  // Facial details, ears and hair make citizens read as people rather than mannequins.
-  const detailMat = trackMat(new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.88 }));
-  const eyeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x171b22 }));
-  const earGeo = trackGeo(new THREE.SphereGeometry(0.035, 10, 8));
-  for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(earGeo, skinMat);
-    ear.position.set(side * 0.15, 1.65, 0);
-    group.add(ear);
-    const eye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.018, 8, 8)), eyeMat);
-    eye.position.set(side * 0.055, 1.675, -0.143);
-    group.add(eye);
-  }
-  if (!isEnemy) {
-    const hair = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.48)), detailMat);
-    hair.position.set(0, 1.77, 0.005);
-    hair.scale.set(1.02, 0.78, 1.02);
-    hair.castShadow = true;
+  if (isEnemy) {
+    // Sleek rounded tactical helmet/hood + curved glowing amber visor
+    const hoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d1826, roughness: 0.52, metalness: 0.25 }));
+    const hood = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.172, 16, 12)), hoodMat);
+    hood.scale.set(1.0, 1.06, 1.02);
+    hood.position.set(0, 1.7, 0.015);
+    group.add(hood);
+
+    const visorMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff5e3a }));
+    const visor = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.032, 0.14, 6, 8)), visorMat);
+    visor.rotation.z = Math.PI / 2;
+    visor.scale.set(1.0, 1.0, 0.75);
+    visor.position.set(0, 1.67, -0.145);
+    group.add(visor);
+  } else {
+    // Rounded casual hair cap so citizens look friendly & organic
+    const hairColors = [0x1c1917, 0x3b2f2f, 0x2c221e, 0x4a3525];
+    const hairMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: hairColors[shirtHex % hairColors.length],
+        roughness: 0.85,
+      })
+    );
+    const hair = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58)), hairMat);
+    hair.position.set(0, 1.685, 0.01);
     group.add(hair);
   }
 
-  if (isEnemy) {
-    // Glowing amber visor & armored shoulder pads so enemies pop clearly
-    const visorMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff5e3a }));
-    const visor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.065, 0.06)), visorMat);
-    visor.position.set(0, 1.67, -0.14);
-    group.add(visor);
-
-    const hoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e1928, roughness: 0.7 }));
-    const hood = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 0.14, 0.32)), hoodMat);
-    hood.position.set(0, 1.77, 0);
-    group.add(hood);
-  }
-
-  const makeLimb = (x: number, y: number, w: number, h: number, mat: THREE.Material) => {
+  const makeArm = (side: -1 | 1) => {
     const pivot = new THREE.Group();
-    pivot.position.set(x, y, 0);
-    const mesh = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(w * 0.5, Math.max(0.04, h - w), 5, 10)), mat);
-    mesh.position.y = -h * 0.5;
-    mesh.castShadow = true;
-    pivot.add(mesh);
+    pivot.position.set(side * 0.28, 1.42, 0);
+    const shoulder = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.082, 10, 8)), shirtMat);
+    pivot.add(shoulder);
+
+    const arm = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.062, 0.36, 6, 10)), shirtMat);
+    arm.position.y = -0.22;
+    arm.castShadow = true;
+    pivot.add(arm);
+
+    const hand = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.052, 8, 8)), skinMat);
+    hand.position.y = -0.45;
+    pivot.add(hand);
+
     group.add(pivot);
     return pivot;
   };
 
-  const leftArm = makeLimb(-0.31, 1.44, 0.14, 0.54, shirtMat);
-  const rightArm = makeLimb(0.31, 1.44, 0.14, 0.54, shirtMat);
-  const leftLeg = makeLimb(-0.12, 0.88, 0.17, 0.82, pantsMat);
-  const rightLeg = makeLimb(0.12, 0.88, 0.17, 0.82, pantsMat);
-  const shoeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 0.82 }));
-  for (const side of [-1, 1]) {
-    const shoe = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 0.11, 0.27)), shoeMat);
-    shoe.position.set(side * 0.12, 0.055, -0.055);
-    shoe.castShadow = true;
-    group.add(shoe);
-  }
+  const makeLeg = (side: -1 | 1) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.115, 0.84, 0);
+    const hip = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.086, 10, 8)), pantsMat);
+    pivot.add(hip);
+
+    const leg = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.072, 0.62, 6, 10)), pantsMat);
+    leg.position.y = -0.38;
+    leg.castShadow = true;
+    pivot.add(leg);
+
+    const shoe = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.058, 0.12, 6, 8)), shoeMat);
+    shoe.rotation.x = Math.PI / 2;
+    shoe.scale.set(1.0, 1.0, 0.78);
+    shoe.position.set(0, -0.79, -0.055);
+    pivot.add(shoe);
+
+    group.add(pivot);
+    return pivot;
+  };
+
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+  const leftLeg = makeLeg(-1);
+  const rightLeg = makeLeg(1);
 
   let hpBarGroup: THREE.Group | undefined;
   let hpBarFill: THREE.Mesh | undefined;
@@ -208,9 +231,7 @@ function buildCarMesh(
     group.add(sign);
   }
 
-  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 16));
-  const rimGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.255, 12));
-  const rimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.82, roughness: 0.28 }));
+  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 12));
   wheelGeo.rotateZ(Math.PI / 2);
   const wheelOffsets: [number, number][] = [
     [-0.92, -1.28], [0.92, -1.28], [-0.92, 1.28], [0.92, 1.28],
@@ -219,9 +240,6 @@ function buildCarMesh(
     const wheel = new THREE.Mesh(wheelGeo, wheelMat);
     wheel.position.set(wx, 0.32, wz);
     group.add(wheel);
-    const rim = new THREE.Mesh(rimGeo, rimMat);
-    rim.position.copy(wheel.position);
-    group.add(rim);
   }
 
   const hlGeo = trackGeo(new THREE.BoxGeometry(0.38, 0.16, 0.08));
@@ -236,23 +254,6 @@ function buildCarMesh(
   const tlR = new THREE.Mesh(hlGeo, tailLightMat);
   tlR.position.set(0.62, 0.65, 2.12);
   group.add(tlL, tlR);
-
-  // Mirrors, front/rear bumpers and a dark front grille add readable vehicle detail.
-  const trimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x252b35, metalness: 0.62, roughness: 0.42 }));
-  const mirrorGeo = trackGeo(new THREE.BoxGeometry(0.18, 0.12, 0.22));
-  for (const side of [-1, 1]) {
-    const mirror = new THREE.Mesh(mirrorGeo, bodyMat);
-    mirror.position.set(side * 0.91, 1.27, -0.48);
-    group.add(mirror);
-  }
-  const bumperGeo = trackGeo(new THREE.BoxGeometry(1.82, 0.13, 0.16));
-  const frontBumper = new THREE.Mesh(bumperGeo, trimMat);
-  frontBumper.position.set(0, 0.38, -2.12);
-  const rearBumper = new THREE.Mesh(bumperGeo, trimMat);
-  rearBumper.position.set(0, 0.38, 2.12);
-  const grille = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.72, 0.18, 0.035)), trimMat);
-  grille.position.set(0, 0.53, -2.145);
-  group.add(frontBumper, rearBumper, grille);
 
   return { group, bodyMat };
 }
@@ -276,10 +277,8 @@ export class CityPopulation {
       return m;
     };
 
-    // 1. Spawn 22 Friendly Citizens walking along safe sidewalks around downtown
+    // 1. Spawn 14 Friendly Citizens walking along safe sidewalks around downtown
     const citizenColors = [0x3b82f6, 0x10b981, 0xf59e0b, 0xec4899, 0x8b5cf6, 0x06b6d4, 0xf97316];
-    const skinTones = [0xe0b592, 0xc98f6b, 0xa96f50, 0xf0c8a0, 0x8d5b43];
-    const hairTones = [0x241d1a, 0x3b2b20, 0x17191f, 0x65452d, 0x38243d];
     const sidewalkLanes: { axis: 'x' | 'z'; coord: number; min: number; max: number }[] = [
       { axis: 'x', coord: 8.2, min: -65, max: 65 },
       { axis: 'x', coord: -8.2, min: -65, max: 65 },
@@ -289,13 +288,12 @@ export class CityPopulation {
       { axis: 'z', coord: -34.5, min: -55, max: 55 },
     ];
 
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 14; i++) {
       const lane = sidewalkLanes[i % sidewalkLanes.length];
       const startT = lane.min + ((i * 23) % (lane.max - lane.min));
       const dir: 1 | -1 = i % 2 === 0 ? 1 : -1;
       const shirtHex = citizenColors[i % citizenColors.length];
-      const rig = buildHumanoidMesh(shirtHex, 0x293242, skinTones[i % skinTones.length], false, trackGeo, trackMat, hairTones[i % hairTones.length]);
-      rig.group.scale.set(0.94 + (i % 4) * 0.035, 0.96 + (i % 3) * 0.035, 0.94 + (i % 4) * 0.035);
+      const rig = buildHumanoidMesh(shirtHex, 0x293242, 0xe0b592, false, trackGeo, trackMat);
       const id = `npc-${i + 1}`;
       rig.group.name = `Citizen_${i + 1}`;
       tagHierarchy(rig.group, id);
@@ -518,7 +516,7 @@ export class CityPopulation {
           const targetYaw = Math.atan2(-(heroPos.x - e.pos.x), -(heroPos.z - e.pos.z));
           e.yaw = targetYaw;
           e.animPhase += delta * 6.5;
-          if (e.rightArm) e.rightArm.rotation.x = -2.4 + Math.sin(e.animPhase) * 0.35;
+          if (e.rightArm) e.rightArm.rotation.x = 2.4 + Math.sin(e.animPhase) * 0.35;
           if (e.leftArm) e.leftArm.rotation.x = 0;
           if (e.leftLeg) e.leftLeg.rotation.x = 0;
           if (e.rightLeg) e.rightLeg.rotation.x = 0;
@@ -567,7 +565,7 @@ export class CityPopulation {
             if (e.attackCooldown <= 0) {
               e.attackCooldown = 1.45;
               onEnemyHitPlayer(7);
-              if (e.rightArm) e.rightArm.rotation.x = -1.6;
+              if (e.rightArm) e.rightArm.rotation.x = 1.65;
             }
           }
         } else {

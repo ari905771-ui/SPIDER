@@ -105,4 +105,4 @@ export type WeatherMode = 'daylight' | 'dusk' | 'rainy_night' | 'sunset' | 'fogg
 
 export type HeroSuitId = 'venom' | 'stealth' | 'classic';
 
-export type ExportTarget = 'hero' | 'city' | 'full';
+export type ExportTarget = 'hero' | 'city' | 'npcs' | 'enemies' | 'cars' | 'webs' | 'full';

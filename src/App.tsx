@@ -726,13 +726,13 @@ export function App() {
         </div>
       )}
 
-      {/* BLENDER .GLB EXPORT MODAL */}
+      {/* BLENDER MIX STUDIO EXPORT MODAL */}
       {exportOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#03060d]/82 px-4">
-          <div className="w-full max-w-sm rounded-lg border border-[#3f5982] bg-[#0a1322] p-5 shadow-2xl">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#03060d]/84 px-4">
+          <div className="w-full max-w-md rounded-lg border border-[#3f5982] bg-[#0a1322] p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-base font-extrabold tracking-wider text-white">
-                EXPORT KE BLENDER (.GLB)
+                BLENDER MIX STUDIO (.GLB + .PY)
               </h2>
               <button
                 type="button"
@@ -742,39 +742,82 @@ export function App() {
                 &times;
               </button>
             </div>
-            <p className="text-xs text-[#a5bbd9] mb-4 leading-relaxed">
-              Unduh aset 3D dalam format <strong className="text-white">glTF 2.0 (.glb)</strong> agar bisa langsung di-upload/import ke <strong className="text-[#7fd2ff]">Blender</strong> (<em>File &rarr; Import &rarr; glTF 2.0</em>) atau Godot 4.
+            <p className="text-[11px] text-[#a5bbd9] mb-3.5 leading-relaxed">
+              Unduh paket modular <strong className="text-white">glTF 2.0 (.glb)</strong> agar bisa langsung di-mix di <strong className="text-[#7fd2ff]">Blender 3.6 / 4.x</strong>. Model Hero sudah menyertakan <strong className="text-white">11 Animasi Action</strong> (Idle, Run, Swing, Flip, Wall Run, dll.) siap di-blend di <em>Action / NLA Editor</em>.
             </p>
 
-            <div className="flex flex-col gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 disabled={exportBusy}
                 onClick={() => handleExport('hero')}
-                className="w-full py-2.5 rounded bg-[#1b2e4d] hover:bg-[#274370] border border-[#4c71ab] text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
+                className="col-span-2 py-2.5 px-3 rounded bg-[#1c355c] hover:bg-[#274a80] border border-[#5ca8ff] text-xs font-extrabold text-white disabled:opacity-50 cursor-pointer"
               >
-                Download Hero (spider_alone_hero.glb)
+                Hero ({hud.suitId.toUpperCase()}) + 11 Animasi Rig (.glb)
               </button>
               <button
                 type="button"
                 disabled={exportBusy}
                 onClick={() => handleExport('city')}
-                className="w-full py-2.5 rounded bg-[#1b2e4d] hover:bg-[#274370] border border-[#4c71ab] text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
+                className="py-2 px-2 rounded bg-[#162742] hover:bg-[#213961] border border-[#426499] text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
               >
-                Download Kota (spider_alone_city.glb)
+                Map / Kota (.glb)
+              </button>
+              <button
+                type="button"
+                disabled={exportBusy}
+                onClick={() => handleExport('webs')}
+                className="py-2 px-2 rounded bg-[#162742] hover:bg-[#213961] border border-[#426499] text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
+              >
+                Rig Jaring (.glb)
+              </button>
+              <button
+                type="button"
+                disabled={exportBusy}
+                onClick={() => handleExport('npcs')}
+                className="py-2 px-2 rounded bg-[#162742] hover:bg-[#213961] border border-[#426499] text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
+              >
+                NPC Warga (.glb)
+              </button>
+              <button
+                type="button"
+                disabled={exportBusy}
+                onClick={() => handleExport('enemies')}
+                className="py-2 px-2 rounded bg-[#162742] hover:bg-[#213961] border border-[#426499] text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
+              >
+                Musuh Jalanan (.glb)
+              </button>
+              <button
+                type="button"
+                disabled={exportBusy}
+                onClick={() => handleExport('cars')}
+                className="col-span-2 py-2 px-2 rounded bg-[#162742] hover:bg-[#213961] border border-[#426499] text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
+              >
+                Semua Kendaraan &amp; Taksi (.glb)
               </button>
               <button
                 type="button"
                 disabled={exportBusy}
                 onClick={() => handleExport('full')}
-                className="w-full py-2.5 rounded bg-[#c91926] hover:bg-[#de2331] border border-[#ff7079] text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
+                className="col-span-2 py-2.5 px-3 rounded bg-[#c91926] hover:bg-[#de2331] border border-[#ff7079] text-xs font-extrabold text-white disabled:opacity-50 cursor-pointer"
               >
-                Download Semua Scene + NPC (.glb)
+                Full Scene Campuran + 11 Animasi (.glb)
+              </button>
+              <button
+                type="button"
+                disabled={exportBusy}
+                onClick={() => {
+                  const file = engineRef.current?.exportBlenderScript();
+                  if (file) setExportStatus(`Script Blender diunduh: ${file} (Run di tab Scripting)`);
+                }}
+                className="col-span-2 py-2 px-3 rounded bg-[#132c24] hover:bg-[#1b4236] border border-[#36b389] text-[11px] font-bold text-[#7ef2c8] disabled:opacity-50 cursor-pointer"
+              >
+                Download Script Auto-Setup Blender (.py)
               </button>
             </div>
 
             {exportStatus && (
-              <p className="mt-3 text-xs text-center font-semibold text-[#7fd2ff]">
+              <p className="mt-3 text-[11px] text-center font-semibold text-[#7fd2ff]">
                 {exportStatus}
               </p>
             )}

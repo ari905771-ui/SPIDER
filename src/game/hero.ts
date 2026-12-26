@@ -12,8 +12,10 @@ export interface HeroRig {
   rightElbowPivot: THREE.Group; // Right elbow
   leftLegPivot: THREE.Group; // Left hip
   leftKneePivot: THREE.Group; // Left knee
+  leftAnklePivot: THREE.Group; // Left ankle (pointed toes / flat stance)
   rightLegPivot: THREE.Group; // Right hip
   rightKneePivot: THREE.Group; // Right knee
+  rightAnklePivot: THREE.Group; // Right ankle (pointed toes / flat stance)
   handWorldAnchor: THREE.Object3D;
   leftHandWorldAnchor: THREE.Object3D;
   contactShadow: THREE.Mesh;
@@ -308,8 +310,9 @@ export function createHeroRig(
     hand.position.set(0, -0.315, 0);
     elbowPivot.add(hand);
 
-    // Iconic white symbiote hand-back web patch (on +Z side = back of hand!)
-    const patch = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.044, 0.044, 0.016)), patchMat);
+    // Iconic white symbiote hand-back web patch (smooth rounded oval, zero boxy edges!)
+    const patch = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.025, 10, 8)), patchMat);
+    patch.scale.set(0.95, 1.0, 0.36);
     patch.position.set(0, -0.31, 0.036);
     elbowPivot.add(patch);
     handPatchMeshes.push(patch);
@@ -356,20 +359,24 @@ export function createHeroRig(
     shin.castShadow = true;
     kneePivot.add(shin);
 
+    const anklePivot = new THREE.Group();
+    anklePivot.name = side < 0 ? 'Ankle_L' : 'Ankle_R';
+    anklePivot.position.set(0, -0.37, 0);
+    kneePivot.add(anklePivot);
+
     const ankle = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.062, 10, 8)), primaryMat);
-    ankle.position.set(0, -0.37, 0);
-    kneePivot.add(ankle);
+    anklePivot.add(ankle);
 
     // Sleek rounded boot unmistakably pointing FORWARD (-Z) with heel flush under ankle
     const boot = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.06, 0.135, 8, 12)), primaryMat);
     boot.rotation.x = Math.PI / 2;
     boot.scale.set(1.04, 1.0, 0.78);
-    boot.position.set(0, -0.39, -0.065);
+    boot.position.set(0, -0.02, -0.065);
     boot.castShadow = true;
-    kneePivot.add(boot);
+    anklePivot.add(boot);
 
     body.add(hipPivot);
-    return { hipPivot, kneePivot };
+    return { hipPivot, kneePivot, anklePivot };
   };
 
   const leftLeg = makeLeg(-1);
@@ -496,8 +503,10 @@ export function createHeroRig(
     rightElbowPivot: rightArm.elbowPivot,
     leftLegPivot: leftLeg.hipPivot,
     leftKneePivot: leftLeg.kneePivot,
+    leftAnklePivot: leftLeg.anklePivot,
     rightLegPivot: rightLeg.hipPivot,
     rightKneePivot: rightLeg.kneePivot,
+    rightAnklePivot: rightLeg.anklePivot,
     handWorldAnchor,
     leftHandWorldAnchor,
     contactShadow,

@@ -8,6 +8,7 @@ export interface JointPose {
   hipsRoll: number;
   hipsYaw: number;
   spinePitch: number;
+  spineRoll: number;
   spineYaw: number;
   headPitch: number;
   headYaw: number;
@@ -20,9 +21,11 @@ export interface JointPose {
   legLPitch: number;
   legLRoll: number;
   kneeLPitch: number;
+  ankleLPitch: number;
   legRPitch: number;
   legRRoll: number;
   kneeRPitch: number;
+  ankleRPitch: number;
 }
 
 export const POSE_CYCLE_ORDER: { id: PosePresetId; label: string }[] = [
@@ -57,106 +60,111 @@ export const POSE_LABELS: Record<string, string> = {
   slam_impact: 'SLAM',
 };
 
-// Note on Three.js local rotations:
-// -X rotation swings arm/leg FORWARD/UP (-Z), +X bends KNEE back (+Z) / elbow backward, -X bends ELBOW forward (-Z)
+// TRUE Three.js right-hand Rx(theta) signs for hero facing -Z:
+// - Upright segments (hips/spine, along +Y): -X leans FORWARD (-Z), +X leans BACK (+Z)
+// - Head (looks forward -Z): +X looks UP, -X looks DOWN
+// - Hanging limbs (arms/legs, along -Y): +X swings FORWARD/UP (-Z), -X swings BACKWARD (+Z)
+// - Knees (must bend backward +Z): ALWAYS NEGATIVE (-X)!
+// - Elbows (must bend forward -Z): ALWAYS POSITIVE (+X)!
+// - Ankles (toe points -Z): NEGATIVE (-X) points toes down (plantarflex), POSITIVE (+X) lifts toes up (dorsiflex)!
 export const POSE_PRESETS: Record<string, JointPose> = {
   idle: {
-    hipsY: 0, hipsPitch: 0.03, hipsRoll: 0, hipsYaw: 0,
-    spinePitch: 0.04, spineYaw: 0, headPitch: -0.04, headYaw: 0,
-    armLPitch: -0.06, armLRoll: -0.14, elbowLPitch: -0.22,
-    armRPitch: -0.06, armRRoll: 0.14, elbowRPitch: -0.22,
-    legLPitch: -0.04, legLRoll: -0.04, kneeLPitch: 0.08,
-    legRPitch: 0.02, legRRoll: 0.04, kneeRPitch: 0.06,
+    hipsY: 0, hipsPitch: -0.04, hipsRoll: 0, hipsYaw: 0,
+    spinePitch: -0.04, spineRoll: 0, spineYaw: 0, headPitch: 0.06, headYaw: 0,
+    armLPitch: 0.08, armLRoll: -0.14, elbowLPitch: 0.24,
+    armRPitch: 0.08, armRRoll: 0.14, elbowRPitch: 0.24,
+    legLPitch: 0.04, legLRoll: -0.06, kneeLPitch: -0.08, ankleLPitch: 0.02,
+    legRPitch: -0.02, legRRoll: 0.06, kneeRPitch: -0.06, ankleRPitch: 0.02,
   },
   // Iconic crouched rooftop spider-perch overlooking city
   perch: {
-    hipsY: -0.38, hipsPitch: 0.45, hipsRoll: 0, hipsYaw: 0,
-    spinePitch: 0.55, spineYaw: 0, headPitch: -0.78, headYaw: 0,
-    armLPitch: -1.15, armLRoll: -0.36, elbowLPitch: -0.58,
-    armRPitch: -1.45, armRRoll: 0.25, elbowRPitch: -0.18,
-    legLPitch: -1.78, legLRoll: -0.24, kneeLPitch: 1.92,
-    legRPitch: -1.52, legRRoll: 0.28, kneeRPitch: 1.72,
+    hipsY: -0.38, hipsPitch: -0.45, hipsRoll: 0, hipsYaw: 0,
+    spinePitch: -0.52, spineRoll: 0, spineYaw: 0, headPitch: 0.82, headYaw: 0,
+    armLPitch: 1.15, armLRoll: -0.38, elbowLPitch: 0.58,
+    armRPitch: 1.48, armRRoll: 0.26, elbowRPitch: 0.22,
+    legLPitch: 1.72, legLRoll: -0.26, kneeLPitch: -1.88, ankleLPitch: 0.35,
+    legRPitch: 1.48, legRRoll: 0.3, kneeRPitch: -1.68, ankleRPitch: 0.28,
   },
-  // Classic tight heroic crouch-swing (arm high on web, deep bent tucked knees!)
+  // Expressive asymmetric heroic crouch-swing (dynamic S-curve torso, deep tucked knee, sweeping trailing leg, pointed toes!)
   swing_crouch: {
-    hipsY: 0.08, hipsPitch: 0.34, hipsRoll: -0.08, hipsYaw: 0.12,
-    spinePitch: 0.28, spineYaw: -0.16, headPitch: -0.45, headYaw: 0.12,
-    armLPitch: 0.38, armLRoll: -0.55, elbowLPitch: -0.95,
-    armRPitch: -2.62, armRRoll: 0.18, elbowRPitch: -0.16,
-    legLPitch: -1.68, legLRoll: -0.22, kneeLPitch: 1.85,
-    legRPitch: -1.12, legRRoll: 0.18, kneeRPitch: 1.28,
+    hipsY: 0.1, hipsPitch: -0.58, hipsRoll: -0.22, hipsYaw: 0.24,
+    spinePitch: -0.34, spineRoll: 0.14, spineYaw: -0.28, headPitch: 0.78, headYaw: 0.16,
+    armLPitch: -0.62, armLRoll: -0.82, elbowLPitch: 1.05,
+    armRPitch: 2.55, armRRoll: 0.22, elbowRPitch: 0.14,
+    legLPitch: 1.88, legLRoll: -0.28, kneeLPitch: -2.05, ankleLPitch: -0.62,
+    legRPitch: 0.68, legRRoll: 0.26, kneeRPitch: -1.08, ankleRPitch: -0.78,
   },
-  // High-speed sleek forward pendulum dive
+  // Sleek high-speed horizontal pendulum dive slicing between skyscrapers!
   swing_dive: {
-    hipsY: 0.12, hipsPitch: 0.92, hipsRoll: 0, hipsYaw: 0,
-    spinePitch: 0.32, spineYaw: -0.18, headPitch: -0.98, headYaw: 0,
-    armLPitch: 0.92, armLRoll: -0.35, elbowLPitch: -0.5,
-    armRPitch: -2.92, armRRoll: 0.12, elbowRPitch: -0.1,
-    legLPitch: -0.42, legLRoll: -0.12, kneeLPitch: 0.88,
-    legRPitch: 0.15, legRRoll: 0.12, kneeRPitch: 0.48,
+    hipsY: 0.14, hipsPitch: -1.08, hipsRoll: -0.14, hipsYaw: 0.12,
+    spinePitch: -0.28, spineRoll: 0.08, spineYaw: -0.18, headPitch: 1.12, headYaw: 0.08,
+    armLPitch: -1.18, armLRoll: -0.55, elbowLPitch: 0.56,
+    armRPitch: 2.85, armRRoll: 0.14, elbowRPitch: 0.1,
+    legLPitch: 0.92, legLRoll: -0.18, kneeLPitch: -1.35, ankleLPitch: -0.82,
+    legRPitch: -0.28, legRRoll: 0.18, kneeRPitch: -0.48, ankleRPitch: -0.92,
   },
-  // Dynamic banking lateral whip mid-swing
+  // Dynamic banking lateral whip mid-swing (curved spine + high knee + expressive counter-arm!)
   swing_side: {
-    hipsY: 0.1, hipsPitch: 0.28, hipsRoll: -0.42, hipsYaw: 0.38,
-    spinePitch: 0.25, spineYaw: -0.35, headPitch: -0.38, headYaw: 0.28,
-    armLPitch: -0.85, armLRoll: -0.95, elbowLPitch: -0.65,
-    armRPitch: -2.55, armRRoll: 0.35, elbowRPitch: -0.22,
-    legLPitch: -1.42, legLRoll: -0.35, kneeLPitch: 1.55,
-    legRPitch: -0.48, legRRoll: 0.45, kneeRPitch: 0.62,
+    hipsY: 0.12, hipsPitch: -0.54, hipsRoll: -0.46, hipsYaw: 0.42,
+    spinePitch: -0.28, spineRoll: 0.24, spineYaw: -0.38, headPitch: 0.72, headYaw: 0.28,
+    armLPitch: 0.95, armLRoll: -1.12, elbowLPitch: 0.82,
+    armRPitch: 2.52, armRRoll: 0.28, elbowRPitch: 0.16,
+    legLPitch: 1.72, legLRoll: -0.36, kneeLPitch: -1.88, ankleLPitch: -0.68,
+    legRPitch: 0.12, legRRoll: 0.42, kneeRPitch: -0.68, ankleRPitch: -0.84,
   },
   // Prestigious mid-air heroic freefall / soaring pose!
   air_star: {
-    hipsY: 0.08, hipsPitch: 0.48, hipsRoll: -0.12, hipsYaw: 0.22,
-    spinePitch: -0.18, spineYaw: -0.22, headPitch: -0.26, headYaw: 0.2,
-    armLPitch: -0.78, armLRoll: -1.15, elbowLPitch: -0.82,
-    armRPitch: -1.48, armRRoll: 0.88, elbowRPitch: -0.68,
-    legLPitch: -1.35, legLRoll: -0.3, kneeLPitch: 1.55,
-    legRPitch: 0.32, legRRoll: 0.24, kneeRPitch: 0.42,
+    hipsY: 0.1, hipsPitch: -0.62, hipsRoll: -0.18, hipsYaw: 0.28,
+    spinePitch: 0.18, spineRoll: 0.12, spineYaw: -0.26, headPitch: 0.44, headYaw: 0.22,
+    armLPitch: 0.82, armLRoll: -1.2, elbowLPitch: 0.84,
+    armRPitch: 1.56, armRRoll: 0.92, elbowRPitch: 0.68,
+    legLPitch: 1.58, legLRoll: -0.32, kneeLPitch: -1.78, ankleLPitch: -0.76,
+    legRPitch: -0.42, legRRoll: 0.28, kneeRPitch: -0.52, ankleRPitch: -0.88,
   },
-  // Tight tucked ball during somersault flip
+  // Tight tucked ball during forward somersault flip
   air_flip: {
-    hipsY: 0.06, hipsPitch: 0, hipsRoll: 0, hipsYaw: 0,
-    spinePitch: 0.62, spineYaw: 0, headPitch: 0.32, headYaw: 0,
-    armLPitch: -1.55, armLRoll: -0.25, elbowLPitch: -1.45,
-    armRPitch: -1.55, armRRoll: 0.25, elbowRPitch: -1.45,
-    legLPitch: -2.05, legLRoll: -0.16, kneeLPitch: 2.15,
-    legRPitch: -2.05, legRRoll: 0.16, kneeRPitch: 2.15,
+    hipsY: 0.08, hipsPitch: 0, hipsRoll: 0, hipsYaw: 0,
+    spinePitch: -0.66, spineRoll: 0, spineYaw: 0, headPitch: -0.34, headYaw: 0,
+    armLPitch: 1.62, armLRoll: -0.26, elbowLPitch: 1.52,
+    armRPitch: 1.62, armRRoll: 0.26, elbowRPitch: 1.52,
+    legLPitch: 2.08, legLRoll: -0.16, kneeLPitch: -2.18, ankleLPitch: -0.72,
+    legRPitch: 2.08, legRRoll: 0.16, kneeRPitch: -2.18, ankleRPitch: -0.72,
   },
   // Dual-hand web zip / yank strike forward!
   air_web_zip: {
-    hipsY: 0.08, hipsPitch: 0.88, hipsRoll: 0, hipsYaw: 0,
-    spinePitch: 0.22, spineYaw: 0, headPitch: -0.85, headYaw: 0,
-    armLPitch: -2.55, armLRoll: -0.2, elbowLPitch: -0.22,
-    armRPitch: -2.55, armRRoll: 0.2, elbowRPitch: -0.22,
-    legLPitch: -0.58, legLRoll: -0.15, kneeLPitch: 1.12,
-    legRPitch: 0.18, legRRoll: 0.15, kneeRPitch: 0.68,
+    hipsY: 0.1, hipsPitch: -0.92, hipsRoll: 0, hipsYaw: 0,
+    spinePitch: -0.24, spineRoll: 0, spineYaw: 0, headPitch: 0.92, headYaw: 0,
+    armLPitch: 2.48, armLRoll: -0.2, elbowLPitch: 0.18,
+    armRPitch: 2.48, armRRoll: 0.2, elbowRPitch: 0.18,
+    legLPitch: 0.92, legLRoll: -0.18, kneeLPitch: -1.48, ankleLPitch: -0.82,
+    legRPitch: -0.28, legRRoll: 0.18, kneeRPitch: -0.62, ankleRPitch: -0.9,
   },
   // Airborne rooftop vault / jump
   air_vault: {
-    hipsY: 0.04, hipsPitch: 0.24, hipsRoll: 0, hipsYaw: 0.08,
-    spinePitch: 0.18, spineYaw: -0.08, headPitch: -0.32, headYaw: 0,
-    armLPitch: 0.62, armLRoll: -0.45, elbowLPitch: -0.78,
-    armRPitch: -1.25, armRRoll: 0.32, elbowRPitch: -0.58,
-    legLPitch: -1.28, legLRoll: -0.18, kneeLPitch: 1.48,
-    legRPitch: 0.38, legRRoll: 0.14, kneeRPitch: 0.68,
+    hipsY: 0.06, hipsPitch: -0.34, hipsRoll: -0.06, hipsYaw: 0.12,
+    spinePitch: -0.22, spineRoll: 0.05, spineYaw: -0.12, headPitch: 0.44, headYaw: 0.06,
+    armLPitch: -0.68, armLRoll: -0.58, elbowLPitch: 0.88,
+    armRPitch: 1.38, armRRoll: 0.36, elbowRPitch: 0.62,
+    legLPitch: 1.48, legLRoll: -0.2, kneeLPitch: -1.68, ankleLPitch: -0.64,
+    legRPitch: -0.42, legRRoll: 0.16, kneeRPitch: -0.68, ankleRPitch: -0.78,
   },
   // Vertical wall-run base pose (dynamic limb cycle added on top!)
   wall_run: {
-    hipsY: 0, hipsPitch: -0.32, hipsRoll: 0, hipsYaw: 0,
-    spinePitch: 0.24, spineYaw: 0, headPitch: -0.55, headYaw: 0,
-    armLPitch: -2.15, armLRoll: -0.35, elbowLPitch: -0.75,
-    armRPitch: -2.15, armRRoll: 0.35, elbowRPitch: -0.75,
-    legLPitch: -1.05, legLRoll: -0.24, kneeLPitch: 1.25,
-    legRPitch: -0.55, legRRoll: 0.24, kneeRPitch: 0.85,
+    hipsY: 0, hipsPitch: 0.28, hipsRoll: 0, hipsYaw: 0,
+    spinePitch: -0.24, spineRoll: 0, spineYaw: 0, headPitch: 0.52, headYaw: 0,
+    armLPitch: 2.1, armLRoll: -0.35, elbowLPitch: 0.72,
+    armRPitch: 2.1, armRRoll: 0.35, elbowRPitch: 0.72,
+    legLPitch: 1.02, legLRoll: -0.24, kneeLPitch: -1.22, ankleLPitch: 0.2,
+    legRPitch: 0.52, legRRoll: 0.24, kneeRPitch: -0.82, ankleRPitch: -0.2,
   },
   // Power slam ground-impact pose
   slam_impact: {
-    hipsY: -0.4, hipsPitch: 0.65, hipsRoll: 0, hipsYaw: 0,
-    spinePitch: 0.55, spineYaw: 0, headPitch: -0.75, headYaw: 0,
-    armLPitch: -1.65, armLRoll: -0.55, elbowLPitch: -0.42,
-    armRPitch: -1.45, armRRoll: 0.22, elbowRPitch: -0.22,
-    legLPitch: -1.75, legLRoll: -0.28, kneeLPitch: 1.9,
-    legRPitch: -1.15, legRRoll: 0.32, kneeRPitch: 1.45,
+    hipsY: -0.4, hipsPitch: -0.62, hipsRoll: 0, hipsYaw: 0,
+    spinePitch: -0.52, spineRoll: 0, spineYaw: 0, headPitch: 0.76, headYaw: 0,
+    armLPitch: 1.62, armLRoll: -0.52, elbowLPitch: 0.42,
+    armRPitch: 1.42, armRRoll: 0.22, elbowRPitch: 0.22,
+    legLPitch: 1.72, legLRoll: -0.28, kneeLPitch: -1.88, ankleLPitch: 0.3,
+    legRPitch: 1.12, legRRoll: 0.32, kneeRPitch: -1.42, ankleRPitch: 0.25,
   },
 };
 
@@ -164,28 +172,35 @@ export function createJointState(): JointPose {
   return { ...POSE_PRESETS.idle };
 }
 
-export function blendJointState(current: JointPose, target: JointPose, alpha: number): void {
-  const k = Math.min(1, alpha);
-  current.hipsY += (target.hipsY - current.hipsY) * k;
-  current.hipsPitch += (target.hipsPitch - current.hipsPitch) * k;
-  current.hipsRoll += (target.hipsRoll - current.hipsRoll) * k;
-  current.hipsYaw += (target.hipsYaw - current.hipsYaw) * k;
-  current.spinePitch += (target.spinePitch - current.spinePitch) * k;
-  current.spineYaw += (target.spineYaw - current.spineYaw) * k;
-  current.headPitch += (target.headPitch - current.headPitch) * k;
-  current.headYaw += (target.headYaw - current.headYaw) * k;
-  current.armLPitch += (target.armLPitch - current.armLPitch) * k;
-  current.armLRoll += (target.armLRoll - current.armLRoll) * k;
-  current.elbowLPitch += (target.elbowLPitch - current.elbowLPitch) * k;
-  current.armRPitch += (target.armRPitch - current.armRPitch) * k;
-  current.armRRoll += (target.armRRoll - current.armRRoll) * k;
-  current.elbowRPitch += (target.elbowRPitch - current.elbowRPitch) * k;
-  current.legLPitch += (target.legLPitch - current.legLPitch) * k;
-  current.legLRoll += (target.legLRoll - current.legLRoll) * k;
-  current.kneeLPitch += (target.kneeLPitch - current.kneeLPitch) * k;
-  current.legRPitch += (target.legRPitch - current.legRPitch) * k;
-  current.legRRoll += (target.legRRoll - current.legRRoll) * k;
-  current.kneeRPitch += (target.kneeRPitch - current.kneeRPitch) * k;
+export function createZeroJointState(): JointPose {
+  return {
+    hipsY: 0, hipsPitch: 0, hipsRoll: 0, hipsYaw: 0,
+    spinePitch: 0, spineRoll: 0, spineYaw: 0, headPitch: 0, headYaw: 0,
+    armLPitch: 0, armLRoll: 0, elbowLPitch: 0,
+    armRPitch: 0, armRRoll: 0, elbowRPitch: 0,
+    legLPitch: 0, legLRoll: 0, kneeLPitch: 0, ankleLPitch: 0,
+    legRPitch: 0, legRRoll: 0, kneeRPitch: 0, ankleRPitch: 0,
+  };
+}
+
+// Critically/slightly under-damped spring mixer: gives organic whip, weight & follow-through ("gak kaku!")
+export function springJointState(
+  current: JointPose,
+  vel: JointPose,
+  target: JointPose,
+  delta: number,
+  stiffness = 135,
+  damping = 17.5
+): void {
+  const dt = Math.min(delta, 0.033);
+  const keys = Object.keys(current) as (keyof JointPose)[];
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const diff = target[k] - current[k];
+    const accel = diff * stiffness - vel[k] * damping;
+    vel[k] += accel * dt;
+    current[k] += vel[k] * dt;
+  }
 }
 
 export function applyJointStateToRig(
@@ -204,9 +219,9 @@ export function applyJointStateToRig(
   rig.body.rotation.order = 'YXZ';
   rig.body.rotation.set(pose.hipsPitch + extraFlipPitch, pose.hipsYaw + extraSpinYaw, pose.hipsRoll);
 
-  // Spine & Chest articulation
+  // Spine & Chest articulation (S-curve pitch + counter-roll + twist!)
   rig.spine.rotation.order = 'YXZ';
-  rig.spine.rotation.set(pose.spinePitch, pose.spineYaw, 0);
+  rig.spine.rotation.set(pose.spinePitch, pose.spineYaw, pose.spineRoll);
 
   // Head tracking
   rig.head.rotation.order = 'YXZ';
@@ -222,13 +237,15 @@ export function applyJointStateToRig(
   rig.rightArmPivot.rotation.set(pose.armRPitch, 0, pose.armRRoll);
   rig.rightElbowPivot.rotation.set(pose.elbowRPitch, 0, 0);
 
-  // Left Hip & Knee
+  // Left Hip, Knee & Ankle
   rig.leftLegPivot.rotation.order = 'XYZ';
   rig.leftLegPivot.rotation.set(pose.legLPitch, 0, pose.legLRoll);
   rig.leftKneePivot.rotation.set(pose.kneeLPitch, 0, 0);
+  rig.leftAnklePivot.rotation.set(pose.ankleLPitch, 0, 0);
 
-  // Right Hip & Knee
+  // Right Hip, Knee & Ankle
   rig.rightLegPivot.rotation.order = 'XYZ';
   rig.rightLegPivot.rotation.set(pose.legRPitch, 0, pose.legRRoll);
   rig.rightKneePivot.rotation.set(pose.kneeRPitch, 0, 0);
+  rig.rightAnklePivot.rotation.set(pose.ankleRPitch, 0, 0);
 }
