@@ -1,0 +1,5 @@
+{
+  "name": "Spider'Alone",
+  "description": "Open-world 3D web-swinging action game prototype ported from Godot 4 to Web (Three.js + React).",
+  "requestFramePermissions": []
+}
