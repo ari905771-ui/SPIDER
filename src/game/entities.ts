@@ -66,7 +66,8 @@ function buildHumanoidMesh(
   skinHex: number,
   isEnemy: boolean,
   trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
-  trackMat: <T extends THREE.Material>(m: T) => T
+  trackMat: <T extends THREE.Material>(m: T) => T,
+  hairHex = 0x241d1a
 ) {
   const group = new THREE.Group();
 
@@ -92,7 +93,7 @@ function buildHumanoidMesh(
   group.add(head);
 
   // Facial details, ears and hair make citizens read as people rather than mannequins.
-  const detailMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x241d1a, roughness: 0.88 }));
+  const detailMat = trackMat(new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.88 }));
   const eyeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x171b22 }));
   const earGeo = trackGeo(new THREE.SphereGeometry(0.035, 10, 8));
   for (const side of [-1, 1]) {
@@ -207,7 +208,9 @@ function buildCarMesh(
     group.add(sign);
   }
 
-  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 12));
+  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 16));
+  const rimGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.255, 12));
+  const rimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.82, roughness: 0.28 }));
   wheelGeo.rotateZ(Math.PI / 2);
   const wheelOffsets: [number, number][] = [
     [-0.92, -1.28], [0.92, -1.28], [-0.92, 1.28], [0.92, 1.28],
@@ -216,6 +219,9 @@ function buildCarMesh(
     const wheel = new THREE.Mesh(wheelGeo, wheelMat);
     wheel.position.set(wx, 0.32, wz);
     group.add(wheel);
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.position.copy(wheel.position);
+    group.add(rim);
   }
 
   const hlGeo = trackGeo(new THREE.BoxGeometry(0.38, 0.16, 0.08));
@@ -230,6 +236,23 @@ function buildCarMesh(
   const tlR = new THREE.Mesh(hlGeo, tailLightMat);
   tlR.position.set(0.62, 0.65, 2.12);
   group.add(tlL, tlR);
+
+  // Mirrors, front/rear bumpers and a dark front grille add readable vehicle detail.
+  const trimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x252b35, metalness: 0.62, roughness: 0.42 }));
+  const mirrorGeo = trackGeo(new THREE.BoxGeometry(0.18, 0.12, 0.22));
+  for (const side of [-1, 1]) {
+    const mirror = new THREE.Mesh(mirrorGeo, bodyMat);
+    mirror.position.set(side * 0.91, 1.27, -0.48);
+    group.add(mirror);
+  }
+  const bumperGeo = trackGeo(new THREE.BoxGeometry(1.82, 0.13, 0.16));
+  const frontBumper = new THREE.Mesh(bumperGeo, trimMat);
+  frontBumper.position.set(0, 0.38, -2.12);
+  const rearBumper = new THREE.Mesh(bumperGeo, trimMat);
+  rearBumper.position.set(0, 0.38, 2.12);
+  const grille = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.72, 0.18, 0.035)), trimMat);
+  grille.position.set(0, 0.53, -2.145);
+  group.add(frontBumper, rearBumper, grille);
 
   return { group, bodyMat };
 }
@@ -255,6 +278,8 @@ export class CityPopulation {
 
     // 1. Spawn 22 Friendly Citizens walking along safe sidewalks around downtown
     const citizenColors = [0x3b82f6, 0x10b981, 0xf59e0b, 0xec4899, 0x8b5cf6, 0x06b6d4, 0xf97316];
+    const skinTones = [0xe0b592, 0xc98f6b, 0xa96f50, 0xf0c8a0, 0x8d5b43];
+    const hairTones = [0x241d1a, 0x3b2b20, 0x17191f, 0x65452d, 0x38243d];
     const sidewalkLanes: { axis: 'x' | 'z'; coord: number; min: number; max: number }[] = [
       { axis: 'x', coord: 8.2, min: -65, max: 65 },
       { axis: 'x', coord: -8.2, min: -65, max: 65 },
@@ -269,7 +294,8 @@ export class CityPopulation {
       const startT = lane.min + ((i * 23) % (lane.max - lane.min));
       const dir: 1 | -1 = i % 2 === 0 ? 1 : -1;
       const shirtHex = citizenColors[i % citizenColors.length];
-      const rig = buildHumanoidMesh(shirtHex, 0x293242, 0xe0b592, false, trackGeo, trackMat);
+      const rig = buildHumanoidMesh(shirtHex, 0x293242, skinTones[i % skinTones.length], false, trackGeo, trackMat, hairTones[i % hairTones.length]);
+      rig.group.scale.set(0.94 + (i % 4) * 0.035, 0.96 + (i % 3) * 0.035, 0.94 + (i % 4) * 0.035);
       const id = `npc-${i + 1}`;
       rig.group.name = `Citizen_${i + 1}`;
       tagHierarchy(rig.group, id);
