@@ -72,17 +72,44 @@ function buildHumanoidMesh(
 
   const shirtMat = trackMat(new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.72, metalness: isEnemy ? 0.25 : 0.05 }));
   const pantsMat = trackMat(new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.85, metalness: 0.05 }));
-  const skinMat = trackMat(new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.65, metalness: 0.02 }));
+  const skinMat = trackMat(new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.72, metalness: 0.01 }));
 
-  const torso = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.46, 0.58, 0.26)), shirtMat);
+  const torso = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.205, 0.18, 5, 12)), shirtMat);
+  torso.scale.z = 0.68;
   torso.position.y = 1.18;
   torso.castShadow = true;
   group.add(torso);
 
-  const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.16, 12, 10)), skinMat);
+  const neck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 12)), skinMat);
+  neck.position.y = 1.49;
+  neck.castShadow = true;
+  group.add(neck);
+
+  const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.16, 20, 16)), skinMat);
+  head.scale.set(0.94, 1.08, 0.9);
   head.position.y = 1.66;
   head.castShadow = true;
   group.add(head);
+
+  // Facial details, ears and hair make citizens read as people rather than mannequins.
+  const detailMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x241d1a, roughness: 0.88 }));
+  const eyeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x171b22 }));
+  const earGeo = trackGeo(new THREE.SphereGeometry(0.035, 10, 8));
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(earGeo, skinMat);
+    ear.position.set(side * 0.15, 1.65, 0);
+    group.add(ear);
+    const eye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.018, 8, 8)), eyeMat);
+    eye.position.set(side * 0.055, 1.675, -0.143);
+    group.add(eye);
+  }
+  if (!isEnemy) {
+    const hair = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.48)), detailMat);
+    hair.position.set(0, 1.77, 0.005);
+    hair.scale.set(1.02, 0.78, 1.02);
+    hair.castShadow = true;
+    group.add(hair);
+  }
 
   if (isEnemy) {
     // Glowing amber visor & armored shoulder pads so enemies pop clearly
@@ -100,7 +127,7 @@ function buildHumanoidMesh(
   const makeLimb = (x: number, y: number, w: number, h: number, mat: THREE.Material) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
-    const mesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, w)), mat);
+    const mesh = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(w * 0.5, Math.max(0.04, h - w), 5, 10)), mat);
     mesh.position.y = -h * 0.5;
     mesh.castShadow = true;
     pivot.add(mesh);
@@ -112,6 +139,13 @@ function buildHumanoidMesh(
   const rightArm = makeLimb(0.31, 1.44, 0.14, 0.54, shirtMat);
   const leftLeg = makeLimb(-0.12, 0.88, 0.17, 0.82, pantsMat);
   const rightLeg = makeLimb(0.12, 0.88, 0.17, 0.82, pantsMat);
+  const shoeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 0.82 }));
+  for (const side of [-1, 1]) {
+    const shoe = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 0.11, 0.27)), shoeMat);
+    shoe.position.set(side * 0.12, 0.055, -0.055);
+    shoe.castShadow = true;
+    group.add(shoe);
+  }
 
   let hpBarGroup: THREE.Group | undefined;
   let hpBarFill: THREE.Mesh | undefined;
@@ -219,7 +253,7 @@ export class CityPopulation {
       return m;
     };
 
-    // 1. Spawn 14 Friendly Citizens walking along safe sidewalks around downtown
+    // 1. Spawn 22 Friendly Citizens walking along safe sidewalks around downtown
     const citizenColors = [0x3b82f6, 0x10b981, 0xf59e0b, 0xec4899, 0x8b5cf6, 0x06b6d4, 0xf97316];
     const sidewalkLanes: { axis: 'x' | 'z'; coord: number; min: number; max: number }[] = [
       { axis: 'x', coord: 8.2, min: -65, max: 65 },
@@ -230,7 +264,7 @@ export class CityPopulation {
       { axis: 'z', coord: -34.5, min: -55, max: 55 },
     ];
 
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 22; i++) {
       const lane = sidewalkLanes[i % sidewalkLanes.length];
       const startT = lane.min + ((i * 23) % (lane.max - lane.min));
       const dir: 1 | -1 = i % 2 === 0 ? 1 : -1;
